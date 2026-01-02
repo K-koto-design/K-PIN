@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>K-Terminal</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root { --accent: #00f2fe; --bg: #0a0e14; --card: #161b22; }
+        body { margin: 0; background: var(--bg); color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; height: 100vh; }
+        .display { margin: 40px 0; text-align: center; }
+        .amount { font-size: 60px; color: var(--accent); font-weight: bold; }
+        .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; width: 90%; max-width: 350px; }
+        .n-btn { 
+            background: var(--card); border: 1px solid #333; height: 70px; border-radius: 15px; 
+            display: flex; align-items: center; justify-content: center; font-size: 24px;
+            cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+        }
+        .n-btn:active { background: var(--accent); color: black; }
+        .btn-pay { grid-column: span 3; background: var(--accent); color: black; font-weight: bold; margin-top: 10px; }
+        #overlay { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+        .qr-box { background: white; padding: 20px; border-radius: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="display">
+    <div style="color: #666; font-size: 14px;">СУММА ЧЕКА</div>
+    <div class="amount" id="val">0 ₽</div>
+</div>
+
+<div class="numpad">
+    <div class="n-btn" onclick="press('1')">1</div><div class="n-btn" onclick="press('2')">2</div><div class="n-btn" onclick="press('3')">3</div>
+    <div class="n-btn" onclick="press('4')">4</div><div class="n-btn" onclick="press('5')">5</div><div class="n-btn" onclick="press('6')">6</div>
+    <div class="n-btn" onclick="press('7')">7</div><div class="n-btn" onclick="press('8')">8</div><div class="n-btn" onclick="press('9')">9</div>
+    <div class="n-btn" onclick="cls()">C</div><div class="n-btn" onclick="press('0')">0</div><div class="n-btn" onclick="del()">←</div>
+    <div class="n-btn btn-pay" onclick="createCheck()">СОЗДАТЬ QR-КОД</div>
+</div>
+
+<div id="overlay">
+    <div class="qr-box" id="qrcode"></div>
+    <h2 id="status">ОЖИДАНИЕ...</h2>
+    <div id="finalSum" style="font-size: 24px; margin-bottom: 20px;"></div>
+    <button onclick="location.reload()" style="background:none; border:none; color:#555;">ОТМЕНА</button>
+</div>
+
+<script>
+    const config = { 
+        apiKey: "AIzaSyA3J7KnUgxUHZigwRKmndm7xyxJeeLCrxg", 
+        databaseURL: "https://webapp-b7149-default-rtdb.europe-west1.firebasedatabase.app", 
+        projectId: "webapp-b7149" 
+    };
+    firebase.initializeApp(config);
+    const rtdb = firebase.database();
+
+    let s = "";
+    function press(n) { s += n; document.getElementById('val').innerText = s + " ₽"; }
+    function cls() { s = ""; document.getElementById('val').innerText = "0 ₽"; }
+    function del() { s = s.slice(0,-1); document.getElementById('val').innerText = (s||"0") + " ₽"; }
+
+    function createCheck() {
+        if(!s) return;
+        document.getElementById('overlay').style.display = 'flex';
+        document.getElementById('finalSum').innerText = s + " ₽";
+        
+        new QRCode(document.getElementById("qrcode"), { text: "konline_pay:" + s, width: 200, height: 200 });
+
+        rtdb.ref('current_check').set({ amount: s, status: 'waiting' });
+        rtdb.ref('current_check/status').on('value', snap => {
+            if(snap.val() === 'paid') {
+                document.getElementById('status').innerText = "✅ ОПЛАЧЕНО";
+                document.getElementById('status').style.color = "#2ecc71";
+                setTimeout(() => location.reload(), 3000);
+            }
+        });
+    }
+</script>
+</body>
+</html>
